@@ -138,15 +138,19 @@ onMounted(() => {
 
 <template>
   <section class="card">
-    <h1>Pacientes</h1>
+    <h1 class="section-title">Pacientes</h1>
 
-    <label for="search">Número de identificación</label>
-    <input
-      id="search"
-      v-model="search"
-      type="text"
-      placeholder="Buscar paciente"
-    />
+    <div class="form-grid-3">
+      <div class="form-field">
+        <label for="search">Número de identificación</label>
+        <input
+          id="search"
+          v-model="search"
+          type="text"
+          placeholder="Buscar paciente"
+        />
+      </div>
+    </div>
 
     <p v-if="loading">Cargando pacientes</p>
 
@@ -158,49 +162,55 @@ onMounted(() => {
       No se encontraron pacientes.
     </p>
 
-    <table v-else>
-      <thead>
-        <tr>
-          <th>Nombre</th>
-          <th>Identificación</th>
-          <th>Teléfono</th>
-          <th>Correo</th>
-        </tr>
-      </thead>
+    <div v-else class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Identificación</th>
+            <th>Teléfono</th>
+            <th>Correo</th>
+          </tr>
+        </thead>
 
-      <tbody>
-        <tr
-          v-for="patient in filteredPatients"
-          :key="patient.id"
-          :class="{ selected: selectedPatient?.id === patient.id }"
-          @click="selectPatient(patient)"
-        >
-          <td>
-            {{ patient.firstName }}
-            {{ patient.middleName ?? "" }}
-            {{ patient.firstLastName }}
-            {{ patient.secondLastName ?? "" }}
-          </td>
+        <tbody>
+          <tr
+            v-for="patient in filteredPatients"
+            :key="patient.id"
+            :class="{ selected: selectedPatient?.id === patient.id }"
+            @click="selectPatient(patient)"
+          >
+            <td>
+              {{ patient.firstName }}
+              {{ patient.middleName ?? "" }}
+              {{ patient.firstLastName }}
+              {{ patient.secondLastName ?? "" }}
+            </td>
 
-          <td>
-            {{ patient.idType }}
-            {{ patient.idNumber }}
-          </td>
+            <td>
+              {{ patient.idType }}
+              {{ patient.idNumber }}
+            </td>
 
-          <td>{{ patient.phone }}</td>
-          <td>{{ patient.email ?? "No registrado" }}</td>
-        </tr>
-      </tbody>
-    </table>
+            <td>{{ patient.phone }}</td>
+            <td>{{ patient.email ?? "No registrado" }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-    <div v-if="selectedPatient" class="actions">
-      <strong>
-        Seleccionado:
+    <div v-if="selectedPatient" class="card">
+      <p>
+        <strong> Paciente: </strong>
         {{ selectedPatient.firstName }}
         {{ selectedPatient.middleName ?? "" }}
         {{ selectedPatient.firstLastName }}
         {{ selectedPatient.secondLastName ?? "" }}
-      </strong>
+      </p>
+      <p>
+        <strong>Identificación: </strong>
+        {{ selectedPatient.idNumber }}
+      </p>
 
       <button
         v-if="
@@ -208,6 +218,7 @@ onMounted(() => {
           authStore.user?.role === 'RECEPTIONIST'
         "
         type="button"
+        class="btn-secondary"
         @click="handleEdit"
       >
         Editar
@@ -216,6 +227,7 @@ onMounted(() => {
       <button
         v-if="authStore.user?.role === 'ADMIN'"
         type="button"
+        class="btn-danger"
         @click="handleDelete"
       >
         Eliminar
@@ -230,6 +242,7 @@ onMounted(() => {
         "
         type="button"
         @click="handleCreate"
+        class="btn-success"
       >
         Nuevo Paciente
       </button>
