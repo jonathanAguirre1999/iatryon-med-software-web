@@ -1,12 +1,4 @@
 import { createRouter, createWebHistory } from "vue-router";
-
-import LoginView from "../views/LoginView.vue";
-import HomeView from "../views/HomeView.vue";
-import UsersView from "../views/UsersView.vue";
-import PatientsView from "../views/PatientsView.vue";
-import AppLayout from "../layouts/AppLayout.vue";
-import AppointmentsView from "../views/AppointmentsView.vue";
-
 import { useAuthStore } from "../stores/auth.store";
 
 const router = createRouter({
@@ -15,14 +7,14 @@ const router = createRouter({
     {
       path: "/login",
       name: "login",
-      component: LoginView,
+      component: () => import("../views/LoginView.vue"),
       meta: {
         guestOnly: true,
       },
     },
     {
       path: "/",
-      component: AppLayout,
+      component: () => import("../layouts/AppLayout.vue"),
       meta: {
         requiresAuth: true,
       },
@@ -30,7 +22,7 @@ const router = createRouter({
         {
           path: "",
           name: "home",
-          component: HomeView,
+          component: () => import("../views/HomeView.vue"),
           meta: {
             roles: ["ADMIN", "RECEPTIONIST", "DOCTOR"],
           },
@@ -38,7 +30,7 @@ const router = createRouter({
         {
           path: "users",
           name: "users",
-          component: UsersView,
+          component: () => import("../views/UsersView.vue"),
           meta: {
             roles: ["ADMIN"],
           },
@@ -46,7 +38,7 @@ const router = createRouter({
         {
           path: "patients",
           name: "patients",
-          component: PatientsView,
+          component: () => import("../views/PatientsView.vue"),
           meta: {
             roles: ["ADMIN", "RECEPTIONIST", "DOCTOR"],
           },
@@ -54,7 +46,7 @@ const router = createRouter({
         {
           path: "appointments",
           name: "appointments",
-          component: AppointmentsView,
+          component: () => import("../views/AppointmentsView.vue"),
           meta: {
             roles: ["ADMIN", "RECEPTIONIST", "DOCTOR"],
           },
