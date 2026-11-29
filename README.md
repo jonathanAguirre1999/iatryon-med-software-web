@@ -4,6 +4,14 @@ Frontend web de **IATRYON**, un sistema de gestión médica desarrollado como un
 
 La aplicación consume una API REST desarrollada con **Node.js, Express y MongoDB**, e implementa autenticación basada en sesiones, control de acceso por roles, gestión de pacientes y usuarios, administración de horarios médicos, agendamiento de citas y cálculo dinámico de disponibilidad.
 
+## Demostración
+
+Frontend publicado: https://iatryon-web.netlify.app
+
+Backend actual: https://iatryon-med-software-api-production.up.railway.app
+
+Backend alternativo: https://iatryon-api.onrender.com
+
 ## Tecnologías
 
 - Vue 3
@@ -190,8 +198,6 @@ isAccountBlocked
 → define si la cuenta puede autenticarse
 ```
 
-Un usuario administrador no puede desactivar o bloquear su propia cuenta desde los endpoints administrativos.
-
 ## Gestión de horarios médicos
 
 Los horarios de los doctores se gestionan mediante una entidad independiente denominada `DoctorSchedule`.
@@ -354,7 +360,7 @@ tipo de cita
 
 la solicitud anterior de disponibilidad se cancela antes de iniciar la siguiente.
 
-Esto evita que una respuesta vieja sobrescriba el estado correspondiente a una selección más reciente.
+Esto reduce el riesgo de que una respuesta obsoleta sobrescriba la selección actual. La comprobación de solapamientos del servidor reduce el riesgo de reservas en conflicto, pero no garantiza atomicidad ante escrituras simultáneas.
 
 ## Gestión de citas médicas
 
@@ -387,16 +393,11 @@ CANCELADA
 Transiciones permitidas:
 
 ```text
-RESERVADA
-→ PAGADA
-→ CANCELADA
+RESERVADA → PAGADA o CANCELADA
 ```
 
 ```text
-PAGADA
-→ ASISTE
-→ NO ASISTE
-→ CANCELADA
+PAGADA → ASISTE, NO ASISTE o CANCELADA
 ```
 
 Estados finales:
@@ -505,7 +506,7 @@ No se utiliza runtime caching para:
 /api/*
 ```
 
-Esto evita almacenar en Cache Storage información clínica o autenticada como:
+El Service Worker no configura caché de respuestas de la API, para evitar persistir en su Cache Storage información clínica o autenticada como:
 
 - pacientes;
 - usuarios;
@@ -513,7 +514,7 @@ Esto evita almacenar en Cache Storage información clínica o autenticada como:
 - sesiones;
 - horarios.
 
-La aplicación puede instalarse como PWA, pero las funcionalidades clínicas continúan dependiendo de conexión con el backend.
+El manifest y el Service Worker permiten la instalación en navegadores compatibles, pero las funcionalidades clínicas continúan dependiendo de conexión con el backend.
 
 ## Diseño responsive
 
@@ -563,7 +564,7 @@ La navegación utiliza iconos de `lucide-vue-next`.
 Crear un archivo `.env` en la raíz:
 
 ```env
-VITE_API_URL=https://iatryon-api.onrender.com
+VITE_API_URL=https://iatryon-med-software-api-production.up.railway.app
 ```
 
 Las variables `VITE_*` forman parte del bundle del frontend y no deben utilizarse para almacenar secretos.
@@ -580,7 +581,7 @@ cd iatryon-med-software-web
 Instalar dependencias:
 
 ```bash
-npm install
+npm ci
 ```
 
 Ejecutar en desarrollo:
@@ -598,16 +599,15 @@ npm run build
 Probar el build:
 
 ```bash
-npm run preview
+npm run preview -- --port 5173
 ```
 
 ## Backend
 
-La aplicación consume la API desplegada en:
+La aplicación publicada en Netlify consume la API de Railway. Render se conserva como despliegue alternativo; para utilizarlo se debe cambiar `VITE_API_URL`, autorizar el origen correspondiente en el backend y reconstruir el frontend. No existe conmutación automática entre proveedores.
 
-```text
-https://iatryon-api.onrender.com
-```
+- Railway: https://iatryon-med-software-api-production.up.railway.app
+- Render: https://iatryon-api.onrender.com
 
 Principales grupos de endpoints utilizados:
 
@@ -708,6 +708,60 @@ GET /me
 
 aunque el servidor haya creado correctamente la sesión.
 
+## Despliegue en Netlify
+
+El proyecto está conectado al repositorio de GitHub y a la rama `main`.
+
+| Parámetro           | Valor                                 |
+| ------------------- | ------------------------------------- |
+| Base directory      | Raíz del repositorio                  |
+| Build command       | `npm run build`                       |
+| Publish directory   | `dist`                                |
+| Variable de entorno | `VITE_API_URL` (URL HTTPS de Railway) |
+
+El archivo `public/_redirects` contiene:
+
+```text
+/* /index.html 200
+```
+
+Vite lo copia a `dist` y Netlify lo utiliza para resolver las rutas de Vue Router al acceder directamente o recargar una vista. La variable de API se incorpora durante el build; cualquier cambio requiere reconstruir el frontend. El backend debe autorizar `https://iatryon-web.netlify.app` en `FRONTEND_URL`.
+
+Flujo reproducible: `npm ci`, `npm run build`, comprobación local y push a `main`; verificar el despliegue, login, recuperación de sesión, navegación, consultas, reserva de prueba, logout y Service Worker.
+
+### Reversión
+
+Se conserva el historial de despliegues y commits. En la interfaz evaluada no se localizó la opción de republicar una versión anterior. Como alternativa, revertir el commit problemático y publicar el cambio mediante Git:
+
+```bash
+git revert <commit-problematico>
+git push origin main
+```
+
+Verificar el build, la URL de API, las rutas y la autenticación después del nuevo despliegue. Comprobar también la actualización del Service Worker. No se ejecutó un rollback real. El procedimiento no restaura datos de MongoDB.
+
+## Rendimiento y optimización
+
+Auditoría Lighthouse de escritorio sobre `/login` en producción, realizada el 29/11/2026:
+
+| Indicador                        |                      Inicial | Sin extensiones | Después de lazy loading |
+| -------------------------------- | ---------------------------: | --------------: | ----------------------: |
+| Performance                      |                           99 |             100 |                      97 |
+| Accessibility                    |                          100 |             100 |                     100 |
+| Best Practices                   |                           96 |              96 |                      96 |
+| SEO                              |                           82 |              82 |                      82 |
+| JavaScript no utilizado estimado | Interferencia de extensiones |          23 KiB |         Sin advertencia |
+
+La auditoría inicial registró FCP de 0,5 s, LCP de 0,9 s, TBT de 0 ms, CLS de 0 y Speed Index de 0,9 s. Los scripts sin minificar detectados inicialmente pertenecían a una extensión de Chrome; se repitió la medición en incógnito.
+
+Se sustituyeron los imports estáticos de vistas y layout en `router/index.ts` por imports dinámicos, por ejemplo:
+
+```ts
+component: () => import("../views/PatientsView.vue");
+```
+
+Vite genera chunks independientes por ruta. Se verificó el build y la navegación autenticada. La advertencia de JavaScript no utilizado desapareció, aunque el puntaje de rendimiento pasó de 100 a 97 y se percibió una primera navegación ligeramente más lenta. No se demuestra una mejora global de velocidad con una sola medición. Workbox sigue precacheando recursos estáticos (15 entradas, 154,12 KiB en el build posterior), por lo que no necesariamente disminuye la transferencia total. La auditoría se limita a la pantalla de login.
+
 ## Estado del proyecto
 
 ### Implementado
@@ -733,10 +787,12 @@ aunque el servidor haya creado correctamente la sesión.
 - disponibilidad dinámica;
 - validación de solapamientos;
 - manejo de timezone;
-- protección contra race conditions;
+- cancelación de solicitudes de disponibilidad obsoletas;
+- lazy loading de rutas;
+- despliegue en Netlify con HTTPS;
 - PWA;
 - Service Worker;
-- precache seguro;
+- precache de recursos estáticos;
 - responsive;
 - diseño glassmórfico;
 - manejo de loading, error y estados vacíos.
